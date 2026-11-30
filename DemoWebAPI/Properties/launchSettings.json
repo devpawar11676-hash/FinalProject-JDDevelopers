@@ -1,0 +1,45 @@
+﻿{
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "http": {
+      // "commandName": Specifies how to run the application. 
+      // "Project" tells .NET to compile and launch the project directly using the .NET SDK.
+      "commandName": "Project",
+
+      // "dotnetRunMessages": When set to true, prints detailed diagnostic output 
+      // And startup messages (like hosting paths and port bindings) to the console when running 'dotnet run'.
+      "dotnetRunMessages": true,
+
+      // "launchBrowser": Controls whether the development server automatically opens a browser window 
+      // When the application starts up. Set to false so it stays headless in the background.
+      "launchBrowser": false,
+
+      // "launchUrl": Defines the default route or page to open in the browser 
+      // If launchBrowser were set to true (in this case, opening the Swagger UI endpoint).
+      "launchUrl": "swagger",
+
+      // "applicationUrl": The local address and port where the Web API listens for HTTP requests. 
+      // Port 5151 must match the HttpClient API URL configured in your Angular frontend services.
+      "applicationUrl": "http://localhost:5151",
+
+      "environmentVariables": {
+        // "ASPNETCORE_ENVIRONMENT": Sets the runtime environment mode to "Development". 
+        // This enables developer-friendly features like detailed error stack traces and Swagger UI.
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    },
+    "https": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": false,
+
+      // "applicationUrl" (HTTPS Profile): Binds multiple protocols and ports separated by a semicolon. 
+      // Here, it securely listens on HTTPS port 7235 and falls back to HTTP port 5151.
+      "applicationUrl": "https://localhost:7235;http://localhost:5151",
+
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

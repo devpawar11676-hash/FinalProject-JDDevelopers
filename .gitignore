@@ -1,0 +1,24 @@
+# Visual Studio local settings
+.vs/
+*.user
+*.suo
+
+# Build output
+bin/
+obj/
+
+# Local configuration overrides
+appsettings.Local.json
+.env
+
+# Logs
+*.log
+
+# Database files and backups
+*.mdf
+*.ldf
+*.bak
+
+# Private certificates
+*.pfx
+*.p12
