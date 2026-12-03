@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 // Creates the web application builder used to configure services and the dependency injection container.
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Add CORS policy
+// Configure CORS policy
 // Configures Cross-Origin Resource Sharing so that your Angular frontend (running on http://localhost:4200) 
 // is permitted to talk to this backend API without browser security blocks.
 builder.Services.AddCors(options =>
@@ -23,7 +23,7 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(); // Enables interactive API testing documentation
+builder.Services.AddSwaggerGen(); // Registers Swagger services for OpenAPI documentation generation.
 
 // Register WideWorldContext once with the connection string name and timeout
 // Binds EF Core to SQL Server using the connection string from appsettings.json.
@@ -33,13 +33,13 @@ builder.Services.AddDbContext<WideWorldContext>(options =>
         sqlServerOptionsAction: sqlOptions =>
         {
             sqlOptions.CommandTimeout(300); // Extends SQL command timeout to 300 seconds for heavy WWI queries.
-            sqlOptions.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery); // Globally enforces split queries for heavy order includes.
+            sqlOptions.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery); // Configures split queries as the default behavior for related collection loading.
         }
     )
 );
 
 // Register Repository and Service layers (Dependency Injection)
-// Scoped lifetime means a new instance is created per HTTP request.
+// Scoped services use one instance per dependency injection scope, which normally corresponds to one HTTP request.
 // Map the interface to its concrete implementation class instead of registering the concrete class directly.
 // This allows for easier unit testing and swapping implementations.
 builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
@@ -51,19 +51,27 @@ builder.Services.AddMemoryCache(); // Registers ASP.NET Core memory cache servic
 
 var app = builder.Build();
 
-// Warm up the database context on startup to absorb the cold-start hit
+// Warm up the database context on startup to reduce initial query overhead.
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<WideWorldContext>();
-    // Forces EF Core and SQL Server to compile and cache the execution plan early
-    _ = dbContext.Customers.Take(1).ToList(); // _: Discards the result since we only want to warm up the context, not use the data.
+
+    // Order by the primary key before limiting the result to ensure
+    // deterministic selection and avoid EF Core's unordered query warning.
+    // AsNoTracking avoids unnecessary change tracking for this read-only query.
+    // The result is discarded because the query is only used for initialization.
+    _ = dbContext.Customers
+        .AsNoTracking()
+        .OrderBy(c => c.CustomerId)
+        .Take(1)
+        .ToList();
 }
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI(); // Automatically boots up the Swagger test page when running locally.
+    app.UseSwaggerUI(); // Enables the interactive Swagger UI in the Development environment.
 }
 
 app.UseCors("AllowAngularDev"); // Activates the CORS policy defined above.
