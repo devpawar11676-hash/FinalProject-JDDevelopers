@@ -16,7 +16,8 @@ namespace DemoWebAPI.Repositories
             _context = context;
         }
 
-        // Retrieves all orders with their corresponding order lines.
+        // Retrieves up to 100 orders in descending OrderId order,
+        // including their corresponding order lines.
         public async Task<IEnumerable<Order>> GetAllAsync()
         {
             return await _context.Orders
@@ -36,7 +37,8 @@ namespace DemoWebAPI.Repositories
                 .FirstOrDefaultAsync(o => o.OrderId == id);
         }
 
-        // Retrieves orders filtered by an optional customer ID.
+        // Retrieves up to five orders in descending OrderId order,
+        // optionally filtered by customer ID.
         public async Task<IEnumerable<Order>> GetByCustomerAsync(int? customerId)
         {
             return await _context.Orders
@@ -45,7 +47,7 @@ namespace DemoWebAPI.Repositories
                 // otherwise, it isolates orders for that specific customer.
                 .Where(o => !customerId.HasValue || o.CustomerId == customerId.Value)
                 .OrderByDescending(o => o.OrderId)
-                .Take(5) // Ensures we grab only the 5 most recent orders per customer requirements
+                .Take(5) // Limits the result to the five orders with the highest IDs.
                 .ToListAsync();
         }
 
