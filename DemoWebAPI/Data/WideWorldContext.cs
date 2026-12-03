@@ -1,13 +1,11 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text.Json.Serialization;
-using DemoWebAPI.Models;
+﻿using DemoWebAPI.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace DemoWebAPI.Data;
 
 // Primary EF Core DbContext for the Wide World Importers database.
-// Partial class modifier allows split context definitions or custom extensions without modifying generated code.
+// The partial class modifier allows the context definition
+// to be extended across multiple source files.
 public partial class WideWorldContext : DbContext
 {
     // Parameterless constructor (useful for design-time tools like EF Core Migrations or scaffolding).
@@ -19,24 +17,32 @@ public partial class WideWorldContext : DbContext
     {
     }
 
-    // DbSets represent database tables mapped to C# model entities.
-    // 'virtual' modifier enables lazy loading and proxy creation if configured.
+    // DbSets provide access to entities mapped to database tables.
+    // EF Core uses these properties to construct and execute database queries.
     public virtual DbSet<City> Cities { get; set; }
     public virtual DbSet<Customer> Customers { get; set; }
     public virtual DbSet<DeliveryMethod> DeliveryMethods { get; set; }
+
+    // Invoice data used to calculate monthly pre-tax sales revenue.
+    public virtual DbSet<Invoice> Invoices { get; set; }
+    public virtual DbSet<InvoiceLine> InvoiceLines { get; set; }
+
     public virtual DbSet<Order> Orders { get; set; }
     public virtual DbSet<OrderLine> OrderLines { get; set; }
     public virtual DbSet<Person> People { get; set; }
 
-    // Fallback configuration method invoked if options aren't injected externally.
-    // Binds EF Core to SQL Server using a named connection string ("WWIConString") from appsettings.json.
+    // Geographical reference data used to group sales by territory.
+    public virtual DbSet<StateProvince> StateProvinces { get; set; }
+
+    // Configures EF Core to use SQL Server with the named
+    // WWIConString connection string from the application configuration.
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         => optionsBuilder.UseSqlServer("Name=ConnectionStrings:WWIConString");
 
     // Fluent API configuration method used to define database schemas, keys, indexes, relationships, and temporal tables.
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // Configures database-level collation for case-insensitive, accent-sensitive string comparisons.
+        // Configures the EF Core model's default collation for case-insensitive, accent-sensitive string comparisons.
         modelBuilder.UseCollation("Latin1_General_100_CI_AS");
 
         // ==========================================
@@ -46,7 +52,8 @@ public partial class WideWorldContext : DbContext
         {
             entity.HasKey(e => e.CityId).HasName("PK_Application_Cities");
 
-            // Maps to the "Application.Cities" table and enables SQL Server Temporal Table (System-Versioned) history tracking.
+            // Maps to the existing system-versioned temporal table
+            // Application.Cities and its associated history table.
             entity
                 .ToTable("Cities", "Application")
                 .ToTable(tb => tb.IsTemporal(ttb =>
@@ -56,7 +63,7 @@ public partial class WideWorldContext : DbContext
                     ttb.HasPeriodEnd("ValidTo").HasColumnName("ValidTo");
                 }));
 
-            // Configures database index for fast foreign key lookups.
+            // Maps the existing index used to optimize foreign key lookups.
             entity.HasIndex(e => e.StateProvinceId, "FK_Application_Cities_StateProvinceID");
 
             // Sequence-based Primary Key generation instead of standard identity columns.
@@ -67,11 +74,27 @@ public partial class WideWorldContext : DbContext
             entity.Property(e => e.CityName).HasMaxLength(50);
             entity.Property(e => e.StateProvinceId).HasColumnName("StateProvinceID");
 
-            // Foreign key relationship linking City to Person (LastEditedBy user).
+            // Links the city to the person who last edited its information.
+            // LastEditedBy is the foreign key referencing the Person entity.
+            // ClientSetNull prevents cascading deletion of related cities.
+            // Because the foreign key is required, deleting a referenced
+            // person may fail while dependent cities still exist.
+            // HasConstraintName specifies the database foreign key constraint name.
             entity.HasOne(d => d.LastEditedByNavigation).WithMany(p => p.Cities)
                 .HasForeignKey(d => d.LastEditedBy)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Application_Cities_Application_People");
+
+            // Links each city to its state or province for regional sales reporting.
+            // A state or province can contain multiple cities.
+            // This relationship allows us to identify a customer's sales territory
+            // through their delivery city.
+            entity.HasOne(d => d.StateProvince)
+                .WithMany(p => p.Cities)
+                .HasForeignKey(d => d.StateProvinceId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName(
+                    "FK_Application_Cities_StateProvinceID_Application_StateProvinces");
         });
 
         // ==========================================
@@ -81,7 +104,8 @@ public partial class WideWorldContext : DbContext
         {
             entity.HasKey(e => e.CustomerId).HasName("PK_Sales_Customers");
 
-            // Maps to "Sales.Customers" with system-versioned history tracking.
+            // Maps to the existing system-versioned temporal table
+            // Sales.Customers and its associated history table.
             entity
                 .ToTable("Customers", "Sales")
                 .ToTable(tb => tb.IsTemporal(ttb =>
@@ -103,7 +127,7 @@ public partial class WideWorldContext : DbContext
             // Composite performance index optimizing credit hold checks.
             entity.HasIndex(e => new { e.IsOnCreditHold, e.CustomerId, e.BillToCustomerId }, "IX_Sales_Customers_Perf_20160301_06");
 
-            // Unique constraint enforcing unique Customer names.
+            // Maps a unique index on CustomerName.
             entity.HasIndex(e => e.CustomerName, "UQ_Sales_Customers_CustomerName").IsUnique();
 
             // Column data type and length constraints.
@@ -200,6 +224,83 @@ public partial class WideWorldContext : DbContext
                 .HasForeignKey(d => d.LastEditedBy)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Application_DeliveryMethods_Application_People");
+        });
+
+
+        // ==========================================
+        // INVOICE ENTITY MAPPING
+        // ==========================================
+        modelBuilder.Entity<Invoice>(entity =>
+        {
+            // Maps the entity to the existing sales invoice table.
+            entity.ToTable("Invoices", "Sales");
+
+            // Defines the primary key for each invoice.
+            entity.HasKey(e => e.InvoiceId)
+                .HasName("PK_Sales_Invoices");
+
+            // Matches the existing column name and sequence-based ID generation.
+            entity.Property(e => e.InvoiceId)
+                .HasDefaultValueSql("(NEXT VALUE FOR [Sequences].[InvoiceID])")
+                .HasColumnName("InvoiceID");
+
+            // Maps the foreign key identifying the invoice's customer.
+            entity.Property(e => e.CustomerId)
+                .HasColumnName("CustomerID");
+
+            // Matches the SQL date type used for monthly and yearly reporting.
+            entity.Property(e => e.InvoiceDate)
+                .HasColumnType("date");
+
+            // Each invoice belongs to one customer, who may have multiple invoices.
+            // WithMany() defines the relationship without requiring an inverse
+            // invoice collection in the existing Customer model.
+            entity.HasOne(d => d.Customer)
+                .WithMany()
+                .HasForeignKey(d => d.CustomerId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Sales_Invoices_CustomerID_Sales_Customers");
+        });
+
+        // ==========================================
+        // INVOICE LINE ENTITY MAPPING
+        // ==========================================
+        modelBuilder.Entity<InvoiceLine>(entity =>
+        {
+            // Maps the entity to the existing invoice line table.
+            entity.ToTable("InvoiceLines", "Sales");
+
+            // Defines the primary key for each individual invoice line.
+            entity.HasKey(e => e.InvoiceLineId)
+                .HasName("PK_Sales_InvoiceLines");
+
+            // Matches the existing column name and sequence-based ID generation.
+            entity.Property(e => e.InvoiceLineId)
+                .HasDefaultValueSql("(NEXT VALUE FOR [Sequences].[InvoiceLineID])")
+                .HasColumnName("InvoiceLineID");
+
+            // Maps the foreign key identifying the parent invoice.
+            entity.Property(e => e.InvoiceId)
+                .HasColumnName("InvoiceID");
+
+            // Preserves the signed quantities recorded in the database.
+            entity.Property(e => e.Quantity)
+                .HasColumnType("int");
+
+            // Matches the nullable decimal(18, 2) column in the WWI database.
+            // Quantity and UnitPrice are used to calculate pre-tax revenue.
+            // Missing unit prices will be handled in the repository and service layers.
+            entity.Property(e => e.UnitPrice)
+                .HasColumnType("decimal(18, 2)")
+                .IsRequired(false);
+
+            // Each invoice line belongs to one invoice,
+            // while an invoice can contain multiple invoice lines.
+            entity.HasOne(d => d.Invoice)
+                .WithMany(p => p.InvoiceLines)
+                .HasForeignKey(d => d.InvoiceId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Sales_InvoiceLines_InvoiceID_Sales_Invoices");
         });
 
         // ==========================================
@@ -335,10 +436,47 @@ public partial class WideWorldContext : DbContext
         });
 
         // ==========================================
+        // STATE PROVINCE ENTITY MAPPING
+        // ==========================================
+        modelBuilder.Entity<StateProvince>(entity =>
+        {
+            // Maps the entity to the existing system-versioned table in WWI.
+            entity
+                .ToTable("StateProvinces", "Application")
+                .ToTable(tb => tb.IsTemporal(ttb =>
+                {
+                    // Specifies the table containing historical row versions.
+                    ttb.UseHistoryTable("StateProvinces_Archive", "Application");
+
+                    // Maps the columns defining each row version's validity period.
+                    ttb.HasPeriodStart("ValidFrom").HasColumnName("ValidFrom");
+                    ttb.HasPeriodEnd("ValidTo").HasColumnName("ValidTo");
+                }));
+
+            // Defines the primary key for each state or province.
+            entity.HasKey(e => e.StateProvinceId)
+                .HasName("PK_Application_StateProvinces");
+
+            // Matches the existing column name and sequence-based ID generation.
+            entity.Property(e => e.StateProvinceId)
+                .HasDefaultValueSql("(NEXT VALUE FOR [Sequences].[StateProvinceID])")
+                .HasColumnName("StateProvinceID");
+
+            // Stores the geographical territory used to group monthly sales revenue.
+            // Matches the verified database definition of nvarchar(50) NOT NULL.
+            entity.Property(e => e.SalesTerritory)
+                .HasColumnName("SalesTerritory")
+                .HasMaxLength(50)
+                .IsRequired();
+        });
+
+        // ==========================================
         // DATABASE SEQUENCES
         // ==========================================
-        // SQL Server Sequences used for generating IDs rather than identity columns.
-        // Each sequence is defined with a starting value to avoid conflicts with existing data.
+        // Configures EF Core metadata for SQL Server sequences used
+        // to generate IDs instead of identity columns.
+        // The configured starting values do not reset existing database sequences.
+        // The sales reporting feature only reads data and does not generate new IDs.
         modelBuilder.HasSequence<int>("BuyingGroupID", "Sequences").StartsAt(3L);
         modelBuilder.HasSequence<int>("CityID", "Sequences").StartsAt(38187L);
         modelBuilder.HasSequence<int>("ColorID", "Sequences").StartsAt(37L);
