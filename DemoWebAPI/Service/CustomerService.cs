@@ -57,7 +57,6 @@ namespace DemoWebAPI.Service
         }
 
         // Retrieves a single customer by ID, including nested orders and order lines for detailed views.
-        // Retrieves a single customer by ID, including nested orders and order lines for detailed views.
         public async Task<CustomerDTO?> GetByIdAsync(int id)
         {
             var c = await _repository.GetByIdAsync(id);
