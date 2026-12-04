@@ -31,7 +31,8 @@ namespace DemoWebAPI.Repositories
                 .ToListAsync();
         }
 
-        // Retrieves a single customer by their unique ID, including all related contact and order details.
+        // Retrieves a single customer by their unique ID, including their
+        // primary and alternate contacts, delivery city, and delivery method.
         public async Task<Customer?> GetByIdAsync(int id)
         {
             return await _context.Customers

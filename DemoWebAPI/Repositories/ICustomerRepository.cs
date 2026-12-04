@@ -2,8 +2,9 @@
 
 namespace DemoWebAPI.Repositories
 {
-    // Repository interface defining the contract for customer data access. 
-    // Following the Repository Pattern decouples the controllers from direct database logic.
+    // Defines the database operations required for customer management.
+    // The service layer uses this interface instead of directly accessing
+    // the database context.
     public interface ICustomerRepository
     {
         Task<IEnumerable<Customer>> GetAllAsync();
