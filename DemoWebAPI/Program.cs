@@ -49,6 +49,8 @@ builder.Services.AddScoped<IOrderService, OrderService>();
 
 builder.Services.AddMemoryCache(); // Registers ASP.NET Core memory cache services used by the customer service.
 
+// Builds the web application using the registered services
+// and application configuration.
 var app = builder.Build();
 
 // Warm up the database context on startup to reduce initial query overhead.
