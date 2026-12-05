@@ -8,9 +8,10 @@ namespace DemoWebAPI.Controllers
     [Route("api/[controller]")] // Automatically maps to "api/customers" based on class name
     public class CustomersController : ControllerBase
     {
-        // Controller relies on the Service layer (ICustomerService), 
-        // never directly on the database context or repository, maintaining loose coupling:
-        // when the service layer changes, the controller remains unaffected.
+        // Depends on the service interface rather than directly accessing
+        // the repository or database context. This reduces coupling and
+        // allows the service implementation to change without modifying
+        // the controller, provided the interface contract remains compatible.
         private readonly ICustomerService _service;
 
         // Dependency Injection: ASP.NET Core automatically injects the registered customer service implementation.
@@ -23,7 +24,8 @@ namespace DemoWebAPI.Controllers
         [HttpGet]
         public async Task<ActionResult<IEnumerable<CustomerDTO>>> GetAll()
         {
-            // Asynchronous retrieval prevents thread blocking under high request load
+            // Asynchronous I/O allows the request thread to handle other work
+            // while waiting for database operations to complete.
             var customers = await _service.GetAllAsync();
             return Ok(customers); // Returns 200 OK with JSON array payload
         }
@@ -34,7 +36,8 @@ namespace DemoWebAPI.Controllers
         {
             var customer = await _service.GetByIdAsync(id);
 
-            // Safety guard: Returns standard HTTP 404 Not Found if ID does not exist in database
+            // Returns HTTP 404 Not Found when the service cannot locate
+            // a customer matching the requested ID.
             if (customer == null)
             {
                 return NotFound();
@@ -49,7 +52,8 @@ namespace DemoWebAPI.Controllers
             // [FromBody] ensures ASP.NET Core expects and deserializes JSON data from the request body
             var createdCustomer = await _service.AddAsync(newCustomer);
 
-            // RESTful standard: Returns 201 Created with a Location header pointing to the new resource via GetById
+            // Returns HTTP 201 Created with the created customer and a Location
+            // header identifying the URL of the new resource through GetById.
             return CreatedAtAction(nameof(GetById), new { id = createdCustomer.CustomerId }, createdCustomer);
         }
     }
