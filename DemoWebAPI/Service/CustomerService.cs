@@ -20,7 +20,8 @@ namespace DemoWebAPI.Service
             _memoryCache = memoryCache;
         }
 
-        // Asynchronously retrieves all customers with server-side caching and lightweight projection.
+        // Retrieves customers asynchronously, maps them to DTOs,
+        // and caches the resulting customer list in memory.
         public async Task<IEnumerable<CustomerDTO>> GetAllAsync()
         {
             // Performance Optimization: Check if the customer list is already cached in memory.
