@@ -10,7 +10,7 @@ namespace DemoWebAPI.Controllers
     {
         private readonly IOrderService _orderService;
         private readonly ILogger<OrdersController> _logger; // Records diagnostic information and warnings.
-        
+
         // Dependency injection of both our Order Service and the framework Logger
         public OrdersController(IOrderService orderService, ILogger<OrdersController> logger)
         {

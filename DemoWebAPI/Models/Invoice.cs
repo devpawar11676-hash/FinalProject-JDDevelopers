@@ -31,6 +31,6 @@ public partial class Invoice
     // Each line contains the quantity and price of an invoiced item.
     // Initialize the collection so it is never null.
     [JsonIgnore]
-    public virtual ICollection<InvoiceLine> InvoiceLines { get; set; } 
+    public virtual ICollection<InvoiceLine> InvoiceLines { get; set; }
         = new List<InvoiceLine>();
 }
