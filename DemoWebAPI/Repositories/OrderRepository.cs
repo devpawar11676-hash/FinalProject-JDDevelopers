@@ -37,8 +37,8 @@ namespace DemoWebAPI.Repositories
                 .FirstOrDefaultAsync(o => o.OrderId == id);
         }
 
-        // Retrieves up to five orders in descending OrderId order,
-        // optionally filtered by customer ID.
+        // Retrieves up to 5 orders with their associated order lines,
+        // ordered by descending OrderId and optionally filtered by customer ID.
         public async Task<IEnumerable<Order>> GetByCustomerAsync(int? customerId)
         {
             return await _context.Orders
