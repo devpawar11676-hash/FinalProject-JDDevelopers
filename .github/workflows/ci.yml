@@ -1,0 +1,48 @@
+
+name: JDDevelopers CI
+
+on:
+  push:
+    branches:
+      - main
+      - 'feature/**'
+      - 'chore/**'
+      - 'fix/**'
+      - 'docs/**'
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Checkout repository
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Set up .NET 10 SDK
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # 3. Restore dependencies
+      - name: Restore dependencies
+        run: dotnet restore DemoWebAPI/DemoWebAPI.slnx
+
+      # 4. Build solution
+      - name: Build solution
+        run: dotnet build DemoWebAPI/DemoWebAPI.slnx --configuration Release --no-restore
+
+      # 5. Verify code formatting
+      - name: Verify code formatting
+        run: dotnet format DemoWebAPI/DemoWebAPI.slnx --verify-no-changes --no-restore
+
+      # 6. Publish application
+      - name: Publish application
+        run: dotnet publish DemoWebAPI/DemoWebAPI.csproj --configuration Release --no-build --output ./publish
