@@ -40,12 +40,18 @@ builder.Services.AddDbContext<WideWorldContext>(options =>
 
 // Register Repository and Service layers (Dependency Injection)
 // Scoped services use one instance per dependency injection scope, which normally corresponds to one HTTP request.
-// Map the interface to its concrete implementation class instead of registering the concrete class directly.
+// Map each interface to its concrete implementation rather than registering the concrete class directly.
 // This allows for easier unit testing and swapping implementations.
+
+// Register repository implementations for data access.
 builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
-builder.Services.AddScoped<ICustomerService, CustomerService>();
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
+builder.Services.AddScoped<ISalesRepository, SalesRepository>();
+
+// Register service implementations for business operations.
+builder.Services.AddScoped<ICustomerService, CustomerService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddScoped<ISalesService, SalesService>();
 
 builder.Services.AddMemoryCache(); // Registers ASP.NET Core memory cache services used by the customer service.
 
