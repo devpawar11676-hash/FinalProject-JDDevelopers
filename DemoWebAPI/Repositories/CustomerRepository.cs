@@ -29,15 +29,23 @@ namespace DemoWebAPI.Repositories
                 .ToListAsync();
         }
 
-        // Retrieves a single customer by their unique ID, including their
-        // primary and alternate contacts, delivery city, and delivery method.
+        // Retrieves a single customer by ID with contact and delivery information,
+        // including up to five of their most recent orders and associated order lines.
         public async Task<Customer?> GetByIdAsync(int id)
         {
             return await _context.Customers
+                .AsNoTracking()
                 .Include(c => c.PrimaryContactPerson)
                 .Include(c => c.AlternateContactPerson)
                 .Include(c => c.DeliveryCity)
                 .Include(c => c.DeliveryMethod)
+                // Limit order retrieval at the database level to avoid loading
+                // the customer's entire order history.
+                .Include(c => c.Orders
+                    .OrderByDescending(o => o.OrderDate)
+                    .ThenByDescending(o => o.OrderId)
+                    .Take(5))
+                .ThenInclude(o => o.OrderLines)
                 .FirstOrDefaultAsync(c => c.CustomerId == id);
         }
 
