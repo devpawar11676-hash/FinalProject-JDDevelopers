@@ -20,7 +20,8 @@ namespace DemoWebAPI.Service
             _memoryCache = memoryCache;
         }
 
-        // Asynchronously retrieves all customers with server-side caching and lightweight projection.
+        // Retrieves customers asynchronously, maps them to DTOs,
+        // and caches the resulting customer list in memory.
         public async Task<IEnumerable<CustomerDTO>> GetAllAsync()
         {
             // Performance Optimization: Check if the customer list is already cached in memory.
@@ -41,8 +42,8 @@ namespace DemoWebAPI.Service
                     AlternateContact = c.AlternateContactPerson?.FullName,
                     DeliveryCity = c.DeliveryCity?.CityName ?? string.Empty,
                     DeliveryMethod = c.DeliveryMethod?.DeliveryMethodName ?? string.Empty,
-                    // Orders are left empty on the main list view to prevent multi-table payload lag; 
-                    // they load fully when selecting an individual customer.
+                    // Orders are omitted from the customer list to reduce response size.
+                    // Up to five orders are included when retrieving an individual customer.
                     Orders = new List<OrderDTO>()
                 }).ToList();
 
@@ -77,24 +78,30 @@ namespace DemoWebAPI.Service
                 AlternateContact = c.AlternateContactPerson?.FullName,
                 DeliveryCity = c.DeliveryCity?.CityName ?? string.Empty,
                 DeliveryMethod = c.DeliveryMethod?.DeliveryMethodName ?? string.Empty,
-                // Takes the 5 most recent orders and maps them along with their individual order lines.
-                Orders = c.Orders.Take(5).Select(o => new OrderDTO
-                {
-                    OrderId = o.OrderId,
-                    CustomerId = o.CustomerId,
-                    SalespersonPersonId = o.SalespersonPersonId,
-                    OrderDate = o.OrderDate,
-                    ExpectedDeliveryDate = o.ExpectedDeliveryDate,
-                    CustomerPurchaseOrderNumber = o.CustomerPurchaseOrderNumber,
-                    OrderLines = o.OrderLines.Select(ol => new OrderLineDTO
+
+                // Sorts the customer's loaded orders by date, using OrderId to break ties.
+                // Maps up to five of these orders with their corresponding order lines.
+                Orders = c.Orders
+                    .OrderByDescending(o => o.OrderDate)
+                    .ThenByDescending(o => o.OrderId)
+                    .Take(5)
+                    .Select(o => new OrderDTO
                     {
-                        OrderLineId = ol.OrderLineId,
-                        OrderId = ol.OrderId,
-                        Description = ol.Description,
-                        Quantity = ol.Quantity,
-                        UnitPrice = ol.UnitPrice,
+                        OrderId = o.OrderId,
+                        CustomerId = o.CustomerId,
+                        SalespersonPersonId = o.SalespersonPersonId,
+                        OrderDate = o.OrderDate,
+                        ExpectedDeliveryDate = o.ExpectedDeliveryDate,
+                        CustomerPurchaseOrderNumber = o.CustomerPurchaseOrderNumber,
+                        OrderLines = o.OrderLines.Select(ol => new OrderLineDTO
+                        {
+                            OrderLineId = ol.OrderLineId,
+                            OrderId = ol.OrderId,
+                            Description = ol.Description,
+                            Quantity = ol.Quantity,
+                            UnitPrice = ol.UnitPrice,
+                        }).ToList()
                     }).ToList()
-                }).ToList()
             };
         }
 

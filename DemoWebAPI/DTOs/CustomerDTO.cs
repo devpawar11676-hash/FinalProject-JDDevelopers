@@ -2,10 +2,10 @@
 
 namespace DemoWebAPI.DTOs
 {
-    // The Customer Data Transfer Object (DTO). 
-    // We use this instead of the raw database entity so we can control exactly 
-    // what data gets sent over the wire to the Angular frontend (preventing over-fetching 
-    // and avoiding circular JSON serialization loops).
+    // Represents the customer information returned to API clients.
+    // We use this DTO instead of exposing the raw database entity
+    // to control which properties are included in the response
+    // and avoid circular JSON serialization references.
     public class CustomerDTO
     {
         public int CustomerId { get; set; }

@@ -15,30 +15,37 @@ namespace DemoWebAPI.Repositories
             _context = context;
         }
 
-        // Retrieves all customers along with their related navigation data (contacts, city, delivery method, and orders/order lines).
+        // Retrieves all customers with the contact and delivery
+        // information required by the customer list response.
         public async Task<IEnumerable<Customer>> GetAllAsync()
         {
             return await _context.Customers
-                .AsNoTracking() // Improves read-only performance by disabling change tracking
-                .AsSplitQuery() // Splits large SQL joins into separate queries to prevent cartesian explosion and performance bottlenecks
+                .AsNoTracking()
                 .Include(c => c.PrimaryContactPerson)
                 .Include(c => c.AlternateContactPerson)
                 .Include(c => c.DeliveryCity)
                 .Include(c => c.DeliveryMethod)
-                .Include(c => c.Orders)
-                    .ThenInclude(o => o.OrderLines) // Eagerly loads nested order lines for every order
                 .OrderBy(c => c.CustomerId)
                 .ToListAsync();
         }
 
-        // Retrieves a single customer by their unique ID, including all related contact and order details.
+        // Retrieves a single customer by ID with contact and delivery information,
+        // including up to five of their most recent orders and associated order lines.
         public async Task<Customer?> GetByIdAsync(int id)
         {
             return await _context.Customers
+                .AsNoTracking()
                 .Include(c => c.PrimaryContactPerson)
                 .Include(c => c.AlternateContactPerson)
                 .Include(c => c.DeliveryCity)
                 .Include(c => c.DeliveryMethod)
+                // Limit order retrieval at the database level to avoid loading
+                // the customer's entire order history.
+                .Include(c => c.Orders
+                    .OrderByDescending(o => o.OrderDate)
+                    .ThenByDescending(o => o.OrderId)
+                    .Take(5))
+                .ThenInclude(o => o.OrderLines)
                 .FirstOrDefaultAsync(c => c.CustomerId == id);
         }
 

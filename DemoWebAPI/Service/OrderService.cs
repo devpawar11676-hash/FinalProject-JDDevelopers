@@ -14,7 +14,8 @@ namespace DemoWebAPI.Service
             _repository = repository;
         }
 
-        // Retrieves all orders and transforms them into DTO payloads complete with nested order lines.
+        // Retrieves up to 100 orders and maps them to DTOs
+        // containing their associated order lines.
         public async Task<IEnumerable<OrderDTO>> GetAllAsync()
         {
             var orders = await _repository.GetAllAsync();

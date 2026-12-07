@@ -9,7 +9,7 @@ namespace DemoWebAPI.Controllers
     public class OrdersController : ControllerBase
     {
         private readonly IOrderService _orderService;
-        private readonly ILogger<OrdersController> _logger; // Built-in logging for diagnostics and auditing
+        private readonly ILogger<OrdersController> _logger; // Records diagnostic information and warnings.
 
         // Dependency injection of both our Order Service and the framework Logger
         public OrdersController(IOrderService orderService, ILogger<OrdersController> logger)
@@ -21,24 +21,25 @@ namespace DemoWebAPI.Controllers
         [HttpGet]
         public async Task<ActionResult<IEnumerable<OrderDTO>>> GetAll([FromQuery] int? customerId)
         {
-            // Conditional query routing.
-            // If a query parameter is passed (e.g., /api/orders?customerId=5), 
-            // it filters orders specifically for that customer.
+            // When a customer ID is supplied through the query string,
+            // retrieve orders associated with that customer.
             if (customerId.HasValue)
             {
                 var filteredOrders = await _orderService.GetByCustomerAsync(customerId);
                 return Ok(filteredOrders);
             }
 
-            // Otherwise, it falls back to fetching all orders in the system.
-            var allorders = await _orderService.GetAllAsync();
-            return Ok(allorders);
+            // Without a customer filter, retrieve up to 100 orders,
+            // ordered by descending order ID according to the repository implementation.
+            var allOrders = await _orderService.GetAllAsync();
+            return Ok(allOrders);
         }
 
         [HttpGet("{id}")]
         public async Task<ActionResult<OrderDTO>> GetById(int id)
         {
-            // Structured logging capturing variable metadata safely
+            // Uses structured logging to record the requested order ID
+            // as a named property for diagnostic purposes.
             _logger.LogInformation("Fetching order with ID {OrderId} via OrderService.", id);
             var order = await _orderService.GetByIdAsync(id);
 
